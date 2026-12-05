@@ -1,75 +1,52 @@
 # Agentic AI Workbench
 
-A modular platform for coordinating AI agents that collaborate on software and documentation tasks.
+A modular platform for coordinating specialized AI agents on software and documentation tasks.
 
-## Goal
+## Current implementation
 
-Turn a user request into a controlled workflow: clarify requirements, design a solution, implement changes, document them, and verify the result. A central orchestrator assigns work to specialized agents and collects their outputs.
+The FastAPI backend runs five specialist agents in sequence: Analyst, Architect, Developer, Technical Writer, and QA. Each agent has its own system instruction and receives the relevant outputs from earlier agents.
 
-## Initial agent team
+An OpenAI-compatible LLM adapter is available. Configure `LLM_API_KEY`, `LLM_BASE_URL`, and `LLM_MODEL` in `backend/.env` to enable real model calls. The same adapter can connect to compatible gateways and local model servers. If no API key is configured, the application uses deterministic demo responses.
 
-| Agent | Responsibility | Expected output |
-|---|---|---|
-| Orchestrator | Plans and coordinates the workflow | Task plan and execution status |
-| Analyst | Converts a request into clear requirements | Requirements and acceptance criteria |
-| Architect | Designs components and interfaces | Architecture proposal |
-| Developer | Implements approved changes | Code changes |
-| Technical Writer | Produces user and API documentation | Markdown / OpenAPI documentation |
-| QA | Checks requirements and implementation | Test report and findings |
+## Run locally
 
-## MVP scope
-
-1. Create and store projects and tasks.
-2. Submit a task to the orchestrator.
-3. Build a workflow from specialized agents.
-4. Execute agents through explicit, typed interfaces.
-5. Store each agent's input, output, status, and errors.
-6. Require validation and approval at important workflow steps.
-
-The first version uses deterministic mock agents. Real LLM providers will be added behind provider interfaces after the workflow and safety boundaries are tested.
-
-## Architecture
-
-- **Frontend:** Next.js, React, TypeScript, Tailwind CSS.
-- **Backend:** Python, FastAPI, Pydantic.
-- **Persistence:** PostgreSQL with SQLAlchemy and Alembic.
-- **Background execution:** Redis and Celery (later MVP stage).
-- **Contracts:** JSON schemas / Pydantic models.
-- **Deployment:** Docker Compose.
-
-Generated code is treated as data. The platform must not execute arbitrary code produced by an agent.
-
-## Repository layout
-
-```text
-agentic-ai-workbench/
-├── backend/
-│   ├── app/
-│   │   ├── api/
-│   │   ├── agents/
-│   │   ├── core/
-│   │   ├── models/
-│   │   ├── schemas/
-│   │   └── services/
-│   └── tests/
-├── frontend/
-├── docs/
-│   ├── architecture.md
-│   └── roadmap.md
-├── .env.example
-├── .gitignore
-└── README.md
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp ../.env.example .env
+# Edit backend/.env and add your LLM_API_KEY
+uvicorn app.main:app --reload
 ```
 
-## Development status
+Open the API explorer at http://127.0.0.1:8000/docs.
 
-**Stage 0 — repository foundation.** The architecture and MVP boundaries are defined. Implementation is being built incrementally; a feature is not considered complete until its behavior is tested.
+## Agent team
 
-## Principles
+| Agent | Responsibility |
+|---|---|
+| Analyst | Requirements, assumptions, constraints, acceptance criteria |
+| Architect | Components, interfaces, data flow, risks |
+| Developer | Implementation plan and tests (does not execute generated code) |
+| Technical Writer | Accurate Markdown documentation |
+| QA | Reviews agent outputs and reports PASS or NEEDS_WORK |
 
-- Small, independently testable components.
-- Explicit agent roles and input/output contracts.
-- Human approval for consequential actions.
-- Traceable workflow events and error states.
-- No secrets committed to Git.
-- No arbitrary execution of generated code.
+## Safety and current limitations
+
+- The LLM provider is optional; no secret is committed to this repository.
+- LLM output is untrusted data and is not executed.
+- The current workflow is synchronous and in-memory; there is no durable shared memory or run history yet.
+- Agent-to-agent communication currently happens through typed workflow artifacts, not free-form conversations.
+- QA reviews submitted artifacts; it does not prove that a product has been implemented correctly.
+- Automatic Developer ↔ QA repair loops and the monitoring frontend are planned, not implemented.
+
+## Planned stages
+
+1. LLM provider and specialist instructions.
+2. Shared memory and persisted message history.
+3. Explicit agent messages and clarification requests.
+4. QA → Developer repair loop with bounded retries.
+5. Web dashboard for live workflow monitoring.
+
+See [architecture](docs/architecture.md) and [roadmap](docs/roadmap.md).
