@@ -4,7 +4,7 @@
 
 The backend is a FastAPI application with a synchronous, sequential workflow exposed at `POST /api/v1/workflows/run`.
 
-## Workflow
+## Agent workflow
 
 ```mermaid
 flowchart TD
@@ -29,6 +29,17 @@ flowchart TD
 - Each specialist has a separate system prompt in `app/agents/prompts.py`.
 - Provider errors are not silently converted into mock success; an upstream provider failure is surfaced by the API.
 
+## AI Evaluation Lab
+
+The `evaluation/` directory is a separate evaluation harness; it does not yet form part of the production workflow API.
+
+- `suite.json` contains versioned Russian test prompts and weighted screening checks.
+- `run_local.py` sends prompts to a local Ollama `/api/chat` endpoint and stores raw answers plus check results in a local JSON report.
+- `test_scoring.py` tests the evaluator's deterministic scoring rules.
+- `initial-qwen-baseline.md` records the first three manually observed Qwen 2.5 1.5B trials.
+
+The current suite tests evidence-vs-observation distinction, contradiction detection, and self-correction. Its regular-expression checks are a first-pass screen only: they can miss correct paraphrases or match words used in an incorrect context. Every run requires human semantic review. A score is not a certification or a general measure of model quality.
+
 ## Agent responsibilities
 
 - **Analyst:** requirements, assumptions, constraints, open questions, acceptance criteria.
@@ -44,6 +55,7 @@ flowchart TD
 - **Agent classes:** implement specialist behavior using the configured provider or deterministic fallback.
 - **Provider adapter:** isolates the chat-completions HTTP contract from agent logic.
 - **Prompt registry:** defines one role-specific system instruction per agent.
+- **Evaluation harness:** runs an external, versioned benchmark against a local model and records screening results.
 - **Contracts:** define validated request, result, and workflow response models.
 
 ## Safety boundaries
@@ -54,6 +66,7 @@ flowchart TD
 4. Secrets are supplied through environment variables and never committed.
 5. Provider failures are surfaced; they do not silently fall back to fabricated AI output.
 6. QA's PASS verdict applies to the submitted artifacts, not to an unexecuted software implementation.
+7. Evaluation reports may contain model output; do not include confidential prompts or sensitive data in the suite.
 
 ## Current limitations
 
@@ -63,10 +76,12 @@ flowchart TD
 - No automatic QA repair loop exists yet.
 - No monitoring frontend exists yet.
 - The developer agent proposes changes but does not modify repository files.
+- The evaluation harness has only three initial scenarios and uses lexical checks plus mandatory human review.
 
 ## Next steps
 
 1. Persist workflow runs, agent messages, and artifacts.
 2. Add explicit message contracts and clarification requests.
-3. Add a bounded QA → Developer correction loop.
-4. Build a web dashboard for workflow state, agent outputs, and review findings.
+3. Expand evaluation cases and add pairwise/model-version comparison.
+4. Add a bounded QA → Developer correction loop.
+5. Build a web dashboard for workflow state, agent outputs, and evaluation history.
