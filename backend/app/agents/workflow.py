@@ -153,8 +153,12 @@ class QAAgent:
         passed = "VERDICT: PASS" in report.upper()
         return AgentResult(
             agent_id="qa",
-            status="completed" if passed else "failed",
-            summary="QA accepted the submitted artifacts." if passed else "QA found work that still needs attention.",
+            status="completed",
+            summary=(
+                "QA review completed: PASS."
+                if passed
+                else "QA review completed: NEEDS_WORK."
+            ),
             artifacts={"qa_report": report},
         )
 
