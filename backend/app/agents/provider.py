@@ -4,6 +4,7 @@ The adapter deliberately uses httpx instead of a vendor SDK so the backend can
 also work with compatible gateways and local model servers.
 """
 from typing import Protocol
+from urllib.parse import urlparse
 
 import httpx
 
@@ -55,11 +56,26 @@ class OpenAICompatibleProvider:
 
 
 def build_llm_provider() -> LLMProvider | None:
-    """Return a configured provider, or None for deterministic demo mode."""
-    if not settings.llm_api_key:
-        return None
+    """Build a provider for a configured API or a local Ollama server.
+
+    Ollama's local OpenAI-compatible endpoint does not require authentication.
+    The placeholder token is sent because the compatible API expects a key field;
+    local Ollama ignores it. Remote providers still require a real secret key.
+    """
+    api_key = settings.llm_api_key
+    if not api_key:
+        parsed = urlparse(settings.llm_base_url)
+        is_local_ollama = (
+            parsed.scheme == "http"
+            and parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+            and parsed.port == 11434
+        )
+        if not is_local_ollama:
+            return None
+        api_key = "ollama"
+
     return OpenAICompatibleProvider(
-        api_key=settings.llm_api_key,
+        api_key=api_key,
         base_url=settings.llm_base_url,
         model=settings.llm_model,
         timeout_seconds=settings.llm_timeout_seconds,
