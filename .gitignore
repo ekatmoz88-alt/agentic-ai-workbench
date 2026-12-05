@@ -14,4 +14,5 @@ dist/
 build/
 coverage/
 *.log
+evaluation/results/
 .DS_Store
