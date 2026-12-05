@@ -28,7 +28,7 @@ def load_suite() -> dict[str, Any]:
 
 
 def score_answer(case: dict[str, Any], answer: str) -> dict[str, Any]:
-    """Apply transparent regex screening rules to one model answer."""
+    """Apply transparent lexical checks; never treat them as semantic proof."""
     checks: list[dict[str, Any]] = []
     earned = 0
     maximum = 0
@@ -36,8 +36,25 @@ def score_answer(case: dict[str, Any], answer: str) -> dict[str, Any]:
     for check in case["checks"]:
         weight = int(check["weight"])
         maximum += weight
+        mode = check["mode"]
         matched = re.search(check["pattern"], answer, flags=re.IGNORECASE) is not None
-        passed = matched if check["mode"] == "match" else not matched
+        negation_detected = False
+
+        if mode == "match":
+            passed = matched
+        elif mode == "absence":
+            passed = not matched
+        elif mode == "affirmation":
+            negation_pattern = check.get("negation_pattern")
+            negation_detected = (
+                re.search(negation_pattern, answer, flags=re.IGNORECASE) is not None
+                if negation_pattern
+                else False
+            )
+            passed = matched and not negation_detected
+        else:
+            raise ValueError(f"Unsupported scoring mode: {mode}")
+
         if passed:
             earned += weight
         checks.append(
@@ -45,8 +62,10 @@ def score_answer(case: dict[str, Any], answer: str) -> dict[str, Any]:
                 "id": check["id"],
                 "name": check["name"],
                 "weight": weight,
+                "mode": mode,
                 "passed": passed,
                 "matched": matched,
+                "negation_detected": negation_detected,
             }
         )
 
@@ -57,12 +76,15 @@ def score_answer(case: dict[str, Any], answer: str) -> dict[str, Any]:
         "score": earned,
         "max_score": maximum,
         "percent": percent,
-        "screening_status": "PASS" if percent >= 60 else "NEEDS_REVIEW",
+        "screening_status": (
+            "THRESHOLD_MET_REVIEW_REQUIRED"
+            if percent >= 60
+            else "BELOW_THRESHOLD_REVIEW_REQUIRED"
+        ),
         "checks": checks,
         "answer": answer,
         "human_review_required": True,
     }
-
 
 def ask_ollama(
     *,
@@ -148,8 +170,9 @@ def main() -> int:
             print(f"  Screening score: {result['score']}/{result['max_score']} "
                   f"({result['percent']}%) — {result['screening_status']}")
             for check in result["checks"]:
-                mark = "PASS" if check["passed"] else "CHECK"
-                print(f"    [{mark}] {check['name']}")
+                mark = "MATCH" if check["passed"] else "CHECK"
+                note = " (negation found)" if check.get("negation_detected") else ""
+                print(f"    [{mark}] {check['name']}{note}")
             print("\n--- MODEL ANSWER ---")
             print(answer)
             print("--- END ANSWER ---\n")
