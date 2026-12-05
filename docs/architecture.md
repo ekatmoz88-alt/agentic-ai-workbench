@@ -2,9 +2,9 @@
 
 ## Current implementation
 
-The backend is a FastAPI application with a deterministic, sequential multi-agent workflow. The `POST /api/v1/workflows/run` endpoint accepts a task and invokes the orchestrator.
+The backend is a FastAPI application with a synchronous, sequential workflow exposed at `POST /api/v1/workflows/run`.
 
-## Current workflow
+## Workflow
 
 ```mermaid
 flowchart TD
@@ -18,24 +18,31 @@ flowchart TD
     Q --> F[Workflow response]
 ```
 
-Each agent receives the outputs it needs from earlier agents. The API returns each agent's status, summary, and artifacts as structured JSON.
+## LLM integration
+
+- `LLMProvider` is a small provider interface.
+- `OpenAICompatibleProvider` calls the chat-completions API using httpx.
+- `build_llm_provider` enables the adapter when `LLM_API_KEY` is configured; otherwise deterministic demo mode is used.
+- `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_TIMEOUT_SECONDS` are configurable through environment variables.
+- Each specialist has a separate system prompt in `app/agents/prompts.py`.
+- Provider errors are not silently converted into mock success; an upstream provider failure is surfaced by the API.
 
 ## Agent responsibilities
 
-- **Analyst:** converts the task into an initial requirement set.
-- **Architect:** prepares a high-level solution structure from the task and requirements.
-- **Developer:** prepares an implementation plan. It does not execute or write code.
-- **Technical Writer:** creates a Markdown handoff document from the task and upstream artifacts.
-- **QA:** checks that required upstream agent results are present and reports workflow validation.
+- **Analyst:** requirements, assumptions, constraints, open questions, acceptance criteria.
+- **Architect:** components, responsibilities, interfaces, data flow, risks.
+- **Developer:** implementation plan and tests; generated code is not executed.
+- **Technical Writer:** accurate documentation based on upstream artifacts.
+- **QA:** reviews the submitted artifacts and reports PASS or NEEDS_WORK.
 
 ## Component boundaries
 
 - **API layer:** validates requests and returns typed responses.
-- **Orchestrator:** owns the sequence and passes outputs between agents.
-- **Agent classes:** implement specialist behavior behind small Python methods.
+- **Orchestrator:** owns execution order and passes artifacts between agents.
+- **Agent classes:** implement specialist behavior using the configured provider or deterministic fallback.
+- **Provider adapter:** isolates the chat-completions HTTP contract from agent logic.
+- **Prompt registry:** defines one role-specific system instruction per agent.
 - **Contracts:** define validated request, result, and workflow response models.
-- **Future persistence:** will store projects, tasks, runs, events, and outputs.
-- **Future provider adapters:** will isolate vendor-specific LLM APIs from agent logic.
 
 ## Safety boundaries
 
@@ -43,16 +50,21 @@ Each agent receives the outputs it needs from earlier agents. The API returns ea
 2. Generated code is stored as text and is never executed by the orchestration service.
 3. External actions require explicit permissions and, where appropriate, human approval.
 4. Secrets are supplied through environment variables and never committed.
-5. The current mock agents do not call external services.
+5. Provider failures are surfaced; they do not silently fall back to fabricated AI output.
+6. QA's PASS verdict applies to the submitted artifacts, not to an unexecuted software implementation.
 
 ## Current limitations
 
 - Workflow execution is synchronous and in-memory.
-- No workflow history is persisted.
-- Agent behavior is deterministic Python logic, not an LLM.
-- QA checks handoff completeness, not software correctness.
-- The developer agent produces a plan, not executable code.
+- No shared persistent memory or workflow history exists yet.
+- Agent handoffs use typed artifacts; there is no conversational message bus.
+- No automatic QA repair loop exists yet.
+- No monitoring frontend exists yet.
+- The developer agent proposes changes but does not modify repository files.
 
-## Next architecture step
+## Next steps
 
-Add persistence and workflow run history, then introduce an LLM provider interface with structured-output validation, timeouts, retries, and explicit cost controls.
+1. Persist workflow runs, agent messages, and artifacts.
+2. Add explicit message contracts and clarification requests.
+3. Add a bounded QA → Developer correction loop.
+4. Build a web dashboard for workflow state, agent outputs, and review findings.
