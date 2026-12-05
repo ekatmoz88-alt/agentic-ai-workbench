@@ -1,49 +1,61 @@
 # Roadmap
 
-## Stage 0 — Foundation
+## Stage 0 — Repository and API foundation
 
 - [x] Define product goal and agent responsibilities.
 - [x] Create repository structure and FastAPI application.
-- [x] Add health endpoint.
-- [x] Add mock specialist-agent registry.
-- [x] Add starter backend tests.
+- [x] Add health endpoint and agent registry.
+- [x] Add backend tests and GitHub Actions CI.
 
-## Stage 1 — Typed workflow core
+## Stage 1 — Typed multi-agent workflow
 
 - [x] Define task and agent result contracts.
-- [x] Implement a sequential orchestrator.
+- [x] Implement the sequential orchestrator.
 - [x] Pass requirements and architecture artifacts between agents.
-- [x] Add a mock end-to-end workflow.
 - [x] Add tests for handoffs and API validation.
 
-## Stage 2 — Persistence and projects
+## Stage 2 — LLM integration
+
+- [x] Define a provider interface.
+- [x] Add an OpenAI-compatible provider adapter.
+- [x] Add individual system instructions for five specialist agents.
+- [x] Support a local Ollama endpoint without a paid API key.
+- [ ] Verify a real end-to-end LLM workflow on the user's computer.
+- [ ] Add robust retries, token accounting, and structured-output validation.
+
+## Stage 3 — AI Evaluation Lab
+
+- [x] Define a versioned test suite for evidence handling, contradiction detection, and self-correction.
+- [x] Add a local Ollama evaluation runner.
+- [x] Save raw model answers and per-check screening results to JSON.
+- [x] Add unit tests for the scoring rules and run them in CI.
+- [ ] Expand the dataset with API, SOAP, security, tool-use, and multilingual cases.
+- [ ] Add a human review interface and model comparison reports.
+
+## Stage 4 — Shared memory and agent communication
 
 - [ ] Add PostgreSQL and SQLAlchemy models.
 - [ ] Add Alembic migrations.
-- [ ] Add project and task CRUD endpoints.
-- [ ] Persist workflow runs and agent outputs.
+- [ ] Persist workflow runs, agent messages, and artifacts.
+- [ ] Add explicit agent-to-agent messages and clarification requests.
 
-## Stage 3 — Real agent providers
+## Stage 5 — QA correction loop
 
-- [ ] Define provider interface.
-- [ ] Add one LLM provider adapter.
-- [ ] Add timeouts, retries, token/cost tracking, and structured-output validation.
-- [ ] Keep provider secrets outside the repository.
+- [ ] Add bounded QA → Developer repair cycles.
+- [ ] Track each finding, proposed fix, and re-check result.
+- [ ] Stop after a configured retry limit and request human review when needed.
 
-## Stage 4 — Frontend
+## Stage 6 — Web application
 
-- [ ] Create Next.js application.
-- [ ] Add project dashboard and task submission.
-- [ ] Visualize workflow stages and agent outputs.
+- [ ] Create the frontend workspace.
+- [ ] Add task submission and workflow history.
+- [ ] Visualize agent stages, messages, artifacts, and QA findings.
+- [ ] Add evaluation run history and model comparison.
 - [ ] Add approval and retry controls.
 
-## Stage 5 — Quality and deployment
+## Safety and scope boundaries
 
-- [ ] Add integration tests and CI.
-- [ ] Add Docker Compose for local development.
-- [ ] Add observability and audit events.
-- [ ] Document deployment and operations.
-
-## Current limitation
-
-The current workflow uses deterministic Python agents. It demonstrates real orchestration and data handoffs, but it does not call an LLM, persist workflow history, or execute generated code.
+- The Developer agent currently creates an implementation plan; it does not edit or execute generated code.
+- Evaluation screening scores are not certification; human review is required.
+- LLM output is untrusted and must not be executed automatically.
+- Remote model APIs may incur charges. Local Ollama is the no-paid-API-key development path.
