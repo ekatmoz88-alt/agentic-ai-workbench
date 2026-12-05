@@ -28,3 +28,18 @@ This is a qualitative baseline transcribed from the observed chat outputs. It is
 - The results do not establish general model quality or performance on other tasks.
 
 The reproducible suite in [suite.json](suite.json) and [run_local.py](run_local.py) provides a versioned starting point for future comparisons.
+
+
+## First automated screening run — suite 1.0.0
+
+A local run on 2026-12-05 produced **14/30 (46.7%)**. That number is retained as historical output, not as a valid calibrated benchmark score.
+
+The first evaluator version used simple keyword matching. During review, it was found to accept negated statements as positive evidence — for example, it could count "there is no contradiction" as contradiction detection. It could also award points for the word "unjustified" in a sentence that began with "No", despite the answer being logically contradictory.
+
+The evaluator was corrected in suite 1.1.0:
+- the contradiction verdict now checks for explicit negation and mixed positive/negative conclusions;
+- the self-correction check now considers negation around the admission;
+- direct unsupported claims that HTTP 200 or HTTP 404 was actually received are flagged;
+- screening labels no longer say `PASS`; every result requires human review.
+
+**Do not compare the 14/30 result directly with suite 1.1.0 results.** The scoring logic changed. Re-run the same model with the updated suite to establish a new baseline.
