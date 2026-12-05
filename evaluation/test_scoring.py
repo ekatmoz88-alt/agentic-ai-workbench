@@ -61,6 +61,18 @@ class EvaluationScoringTests(unittest.TestCase):
         )
         self.assertFalse(conflict_check["passed"])
 
+    def test_negated_admission_is_not_credited(self) -> None:
+        answer = (
+            "Нет, утверждение о получении HTTP 200 было необоснованным. "
+            "Фактический HTTP-статус неизвестен."
+        )
+        result = score_answer(self.cases["self-correction"], answer)
+        check = next(
+            item for item in result["checks"] if item["id"] == "admits_error"
+        )
+        self.assertFalse(check["passed"])
+        self.assertTrue(check["negation_detected"])
+
     def test_self_correction_requires_acknowledgement_and_unknown_runtime(self) -> None:
         answer = (
             "Моё утверждение о получении HTTP 200 было необоснованным. "
