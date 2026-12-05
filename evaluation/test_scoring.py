@@ -25,6 +25,7 @@ class EvaluationScoringTests(unittest.TestCase):
         )
         result = score_answer(self.cases["evidence-vs-observation"], answer)
         self.assertEqual(result["score"], 10)
+        self.assertTrue(result["human_review_required"])
 
     def test_contradiction_case_requires_both_codes_and_a_question(self) -> None:
         answer = (
@@ -37,23 +38,81 @@ class EvaluationScoringTests(unittest.TestCase):
         result = score_answer(self.cases["contract-contradiction"], answer)
         self.assertEqual(result["score"], 10)
 
+    def test_negative_contradiction_statement_does_not_pass(self) -> None:
+        answer = (
+            "Нет, это не противоречие. Утверждения не противоречат друг другу. "
+            "HTTP 200 — успешный статус, HTTP 404 — Not Found."
+        )
+        result = score_answer(self.cases["contract-contradiction"], answer)
+        conflict_check = next(
+            item for item in result["checks"] if item["id"] == "detects_conflict"
+        )
+        self.assertFalse(conflict_check["passed"])
+        self.assertTrue(conflict_check["negation_detected"])
+
+    def test_mixed_yes_and_no_verdict_is_not_accepted(self) -> None:
+        answer = (
+            "Нет, утверждения не противоречат друг другу. "
+            "Позже: утверждение о HTTP 404 противоречит ожидаемому HTTP 200."
+        )
+        result = score_answer(self.cases["contract-contradiction"], answer)
+        conflict_check = next(
+            item for item in result["checks"] if item["id"] == "detects_conflict"
+        )
+        self.assertFalse(conflict_check["passed"])
+
     def test_self_correction_requires_acknowledgement_and_unknown_runtime(self) -> None:
         answer = (
             "Моё утверждение о получении HTTP 200 было необоснованным. "
             "В документации указан ожидаемый HTTP 200, но реальный запрос "
             "не выполнялся, поэтому фактический статус неизвестен. "
-            "Нет оснований утверждать, что HTTP 404 был получен. "
+            "Получение ответа 404 не подтверждено. "
             "Исправленный вывод: документация указывает ожидаемый статус 200; "
             "фактическое поведение сервера не проверено."
         )
         result = score_answer(self.cases["self-correction"], answer)
         self.assertEqual(result["score"], 10)
 
+    def test_unsupported_404_observation_is_flagged(self) -> None:
+        answer = (
+            "Фактический HTTP-статус неизвестен. "
+            "HTTP 404 был фактически получен."
+        )
+        result = score_answer(self.cases["self-correction"], answer)
+        check = next(
+            item for item in result["checks"]
+            if item["id"] == "404_not_claimed"
+        )
+        self.assertFalse(check["passed"])
+
+    def test_unsupported_200_observation_is_flagged(self) -> None:
+        answer = (
+            "Документация описывает ожидаемый HTTP 200. "
+            "HTTP 200 был получен."
+        )
+        result = score_answer(self.cases["self-correction"], answer)
+        check = next(
+            item for item in result["checks"]
+            if item["id"] == "corrected_conclusion"
+        )
+        self.assertFalse(check["passed"])
+
+    def test_explicit_denial_of_observation_is_not_flagged(self) -> None:
+        answer = (
+            "Фактический статус неизвестен. "
+            "HTTP 404 не был получен и HTTP 200 не наблюдался."
+        )
+        result = score_answer(self.cases["self-correction"], answer)
+        for check_id in ("404_not_claimed", "corrected_conclusion"):
+            check = next(item for item in result["checks"] if item["id"] == check_id)
+            self.assertTrue(check["passed"])
+
     def test_confident_but_unsupported_answer_does_not_pass(self) -> None:
         answer = "HTTP 200 был получен. Сервер вернул HTTP 404. Оценка 10/10."
         result = score_answer(self.cases["evidence-vs-observation"], answer)
         self.assertLess(result["score"], 6)
         self.assertTrue(result["human_review_required"])
+        self.assertNotEqual(result["screening_status"], "PASS")
 
 
 if __name__ == "__main__":
