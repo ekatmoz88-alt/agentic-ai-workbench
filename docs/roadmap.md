@@ -10,10 +10,11 @@
 
 ## Stage 1 — Typed workflow core
 
-- [ ] Define task, agent input/output, workflow, and event schemas.
-- [ ] Implement orchestrator state machine.
-- [ ] Add a mock end-to-end workflow.
-- [ ] Add unit tests for transitions and failures.
+- [x] Define task and agent result contracts.
+- [x] Implement a sequential orchestrator.
+- [x] Pass requirements and architecture artifacts between agents.
+- [x] Add a mock end-to-end workflow.
+- [x] Add tests for handoffs and API validation.
 
 ## Stage 2 — Persistence and projects
 
@@ -42,3 +43,7 @@
 - [ ] Add Docker Compose for local development.
 - [ ] Add observability and audit events.
 - [ ] Document deployment and operations.
+
+## Current limitation
+
+The current workflow uses deterministic Python agents. It demonstrates real orchestration and data handoffs, but it does not call an LLM, persist workflow history, or execute generated code.
