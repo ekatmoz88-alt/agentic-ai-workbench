@@ -11,7 +11,23 @@ The application supports three modes:
 - **Local Ollama:** run an open model on your own computer through the OpenAI-compatible local API. No paid API key is required.
 - **Remote LLM API:** configure a provider key, base URL, and model. Remote usage may cost money.
 
-## Run locally
+## AI Evaluation Lab
+
+The repository includes a repeatable, local evaluation suite for checking model behavior on technical-documentation tasks. It tests evidence vs. observation, API-contract contradictions, and self-correction.
+
+See [AI Evaluation Lab](evaluation/README.md) for the rubric, test cases, runner, and initial Qwen 2.5 1.5B manual baseline.
+
+Run the suite against a local Ollama model from the repository root:
+
+```bash
+ollama serve
+# In another terminal:
+python3 evaluation/run_local.py --model qwen2.5:1.5b
+```
+
+The runner saves a JSON report locally under `evaluation/results/`. Its regex score is only an initial screen; a human must review the meaning of every response. Automated scoring is not treated as proof of model quality.
+
+## Run the backend locally
 
 ```bash
 cd backend
@@ -24,14 +40,14 @@ uvicorn app.main:app --reload
 
 Open the API explorer at http://127.0.0.1:8000/docs.
 
-## Enable local Ollama (optional)
+## Enable local Ollama for the backend (optional)
 
 Install Ollama and download a model. Then set these values in `backend/.env`:
 
 ```env
 LLM_API_KEY=
 LLM_BASE_URL=http://localhost:11434/v1
-LLM_MODEL=qwen2.5:0.5b
+LLM_MODEL=qwen2.5:1.5b
 LLM_TIMEOUT_SECONDS=120
 ```
 
