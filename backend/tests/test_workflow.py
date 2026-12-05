@@ -62,3 +62,27 @@ def test_configured_provider_is_called_for_each_specialist() -> None:
     assert len(provider.calls) == 5
     assert len({system for system, _ in provider.calls}) == 5
     assert result.results[-1].artifacts["qa_report"].startswith("Verdict: PASS")
+
+
+def test_local_ollama_provider_needs_no_real_api_key(monkeypatch) -> None:
+    from app.agents.provider import build_llm_provider
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "llm_api_key", None)
+    monkeypatch.setattr(settings, "llm_base_url", "http://localhost:11434/v1")
+
+    provider = build_llm_provider()
+
+    assert provider is not None
+    assert provider.api_key == "ollama"
+    assert provider.model == settings.llm_model
+
+
+def test_remote_provider_stays_disabled_without_api_key(monkeypatch) -> None:
+    from app.agents.provider import build_llm_provider
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "llm_api_key", None)
+    monkeypatch.setattr(settings, "llm_base_url", "https://api.openai.com/v1")
+
+    assert build_llm_provider() is None
