@@ -22,7 +22,9 @@ flowchart TD
 
 - `LLMProvider` is a small provider interface.
 - `OpenAICompatibleProvider` calls the chat-completions API using httpx.
-- `build_llm_provider` enables the adapter when `LLM_API_KEY` is configured; otherwise deterministic demo mode is used.
+- `build_llm_provider` enables a remote provider when a real `LLM_API_KEY` is configured.
+- A local Ollama endpoint at `http://localhost:11434/v1` is supported without a paid API key; the adapter supplies a placeholder token that the local Ollama server ignores.
+- With no key and the default remote URL, deterministic demo mode is used.
 - `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_TIMEOUT_SECONDS` are configurable through environment variables.
 - Each specialist has a separate system prompt in `app/agents/prompts.py`.
 - Provider errors are not silently converted into mock success; an upstream provider failure is surfaced by the API.
