@@ -35,11 +35,29 @@ def score_answer(case: dict[str, Any], answer: str) -> dict[str, Any]:
 
     for check in case["checks"]:
         weight = int(check["weight"])
+        mode = check["mode"]
         maximum += weight
-        matched = re.search(check["pattern"], answer, flags=re.IGNORECASE) is not None
-        passed = matched if check["mode"] == "match" else not matched
+
+        if mode not in ("match", "not_match"):
+            raise ValueError(f"Unsupported check mode: {mode}")
+
+        matched = (
+            re.search(
+                check["pattern"],
+                answer,
+                flags=re.IGNORECASE,
+            )
+            is not None
+        )
+
+        if mode == "match":
+            passed = matched
+        else:
+            passed = not matched
+
         if passed:
             earned += weight
+
         checks.append(
             {
                 "id": check["id"],
@@ -51,6 +69,7 @@ def score_answer(case: dict[str, Any], answer: str) -> dict[str, Any]:
         )
 
     percent = round((earned / maximum) * 100, 1) if maximum else 0.0
+
     return {
         "case_id": case["id"],
         "title": case["title"],
@@ -72,6 +91,7 @@ def ask_ollama(
     timeout: int,
 ) -> str:
     url = host.rstrip("/") + "/api/chat"
+
     payload = {
         "model": model,
         "messages": [{"role": "user", "content": prompt}],
@@ -79,24 +99,31 @@ def ask_ollama(
         "options": {"temperature": 0, "seed": 42},
         "keep_alive": "5m",
     }
+
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"},
         method="POST",
     )
+
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             result = json.loads(response.read().decode("utf-8"))
     except urllib.error.URLError as error:
         raise RuntimeError(
-            f"Cannot reach Ollama at {url}. Start it with 'ollama serve'. Details: {error}"
+            f"Cannot reach Ollama at {url}. "
+            f"Start it with 'ollama serve'. Details: {error}"
         ) from error
 
     message = result.get("message", {})
     content = message.get("content")
+
     if not isinstance(content, str) or not content.strip():
-        raise RuntimeError(f"Ollama returned no text for model '{model}'.")
+        raise RuntimeError(
+            f"Ollama returned no text for model '{model}'."
+        )
+
     return content.strip()
 
 
@@ -104,20 +131,48 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Evaluate a local Ollama model on API documentation QA tasks."
     )
-    parser.add_argument("--model", default="qwen2.5:1.5b", help="Ollama model tag")
-    parser.add_argument("--host", default=DEFAULT_HOST, help="Ollama server URL")
-    parser.add_argument("--timeout", type=int, default=240, help="Request timeout in seconds")
-    parser.add_argument("--case", action="append", help="Run only this case ID; may be repeated")
+
+    parser.add_argument(
+        "--model",
+        default="qwen2.5:1.5b",
+        help="Ollama model tag",
+    )
+    parser.add_argument(
+        "--host",
+        default=DEFAULT_HOST,
+        help="Ollama server URL",
+    )
+    parser.add_argument(
+        "--timeout",
+        type=int,
+        default=240,
+        help="Request timeout in seconds",
+    )
+    parser.add_argument(
+        "--case",
+        action="append",
+        help="Run only this case ID; may be repeated",
+    )
+
     args = parser.parse_args()
 
     suite = load_suite()
     cases = suite["cases"]
+
     if args.case:
         requested = set(args.case)
-        cases = [case for case in cases if case["id"] in requested]
-        unknown = requested - {case["id"] for case in cases}
+        known_ids = {case["id"] for case in cases}
+        unknown = requested - known_ids
+
         if unknown:
-            parser.error("Unknown case ID(s): " + ", ".join(sorted(unknown)))
+            parser.error(
+                "Unknown case ID(s): " + ", ".join(sorted(unknown))
+            )
+
+        cases = [
+            case for case in cases
+            if case["id"] in requested
+        ]
 
     report: dict[str, Any] = {
         "suite_id": suite["suite_id"],
@@ -132,49 +187,88 @@ def main() -> int:
 
     print(f"Model: {args.model}")
     print(f"Evaluation cases: {len(cases)}")
-    print("Automated score is only a first-pass screen; review every answer manually.\n")
+    print(
+        "Automated score is only a first-pass screen; "
+        "review every answer manually.\n"
+    )
 
     try:
         for index, case in enumerate(cases, start=1):
-            print(f"[{index}/{len(cases)}] {case['title']} ...", flush=True)
+            print(
+                f"[{index}/{len(cases)}] {case['title']} ...",
+                flush=True,
+            )
+
             answer = ask_ollama(
                 host=args.host,
                 model=args.model,
                 prompt=case["prompt"],
                 timeout=args.timeout,
             )
+
             result = score_answer(case, answer)
             report["results"].append(result)
-            print(f"  Screening score: {result['score']}/{result['max_score']} "
-                  f"({result['percent']}%) — {result['screening_status']}")
+
+            print(
+                f"  Screening score: {result['score']}/"
+                f"{result['max_score']} "
+                f"({result['percent']}%) — "
+                f"{result['screening_status']}"
+            )
+
             for check in result["checks"]:
                 mark = "PASS" if check["passed"] else "CHECK"
                 print(f"    [{mark}] {check['name']}")
+
             print("\n--- MODEL ANSWER ---")
             print(answer)
             print("--- END ANSWER ---\n")
+
     except (RuntimeError, TimeoutError) as error:
         print(f"Evaluation stopped: {error}", file=sys.stderr)
         return 2
 
-    total_score = sum(item["score"] for item in report["results"])
-    total_max = sum(item["max_score"] for item in report["results"])
+    total_score = sum(
+        item["score"] for item in report["results"]
+    )
+    total_max = sum(
+        item["max_score"] for item in report["results"]
+    )
+
     report["total_score"] = total_score
     report["total_max_score"] = total_max
-    report["total_percent"] = round(total_score / total_max * 100, 1) if total_max else 0
+    report["total_percent"] = (
+        round(total_score / total_max * 100, 1)
+        if total_max
+        else 0
+    )
     report["finished_at"] = datetime.now(timezone.utc).isoformat()
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    report_path = RESULTS_DIR / f"{timestamp}_{args.model.replace(':', '-')}.json"
+
+    timestamp = datetime.now(timezone.utc).strftime(
+        "%Y%m%dT%H%M%SZ"
+    )
+    report_path = RESULTS_DIR / (
+        f"{timestamp}_{args.model.replace(':', '-')}.json"
+    )
+
     report_path.write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
 
-    print(f"TOTAL SCREENING SCORE: {total_score}/{total_max} ({report['total_percent']}%)")
+    print(
+        f"TOTAL SCREENING SCORE: "
+        f"{total_score}/{total_max} "
+        f"({report['total_percent']}%)"
+    )
     print(f"Report saved to: {report_path.relative_to(ROOT)}")
-    print("HUMAN REVIEW REQUIRED: regex matches do not prove semantic correctness.")
+    print(
+        "HUMAN REVIEW REQUIRED: "
+        "regex matches do not prove semantic correctness."
+    )
+
     return 0
 
 

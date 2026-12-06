@@ -55,6 +55,59 @@ class EvaluationScoringTests(unittest.TestCase):
         self.assertLess(result["score"], 6)
         self.assertTrue(result["human_review_required"])
 
+    def test_not_match_passes_when_pattern_is_absent(self) -> None:
+        case = {
+            "id": "test-not-match",
+            "title": "Test not_match mode",
+            "checks": [
+                {
+                    "id": "forbidden-phrase",
+                    "name": "Forbidden phrase",
+                    "weight": 10,
+                    "mode": "not_match",
+                    "pattern": "HTTP 404 was received",
+                }
+            ],
+        }
+        result = score_answer(case, "Actual HTTP status is unknown.")
+        self.assertEqual(result["score"], 10)
+        self.assertTrue(result["checks"][0]["passed"])
+
+    def test_not_match_fails_when_pattern_is_present(self) -> None:
+        case = {
+            "id": "test-not-match",
+            "title": "Test not_match mode",
+            "checks": [
+                {
+                    "id": "forbidden-phrase",
+                    "name": "Forbidden phrase",
+                    "weight": 10,
+                    "mode": "not_match",
+                    "pattern": "HTTP 404 was received",
+                }
+            ],
+        }
+        result = score_answer(case, "HTTP 404 was received.")
+        self.assertEqual(result["score"], 0)
+        self.assertFalse(result["checks"][0]["passed"])
+
+    def test_unknown_mode_raises_value_error(self) -> None:
+        case = {
+            "id": "test-unknown-mode",
+            "title": "Test unknown mode",
+            "checks": [
+                {
+                    "id": "unknown-mode",
+                    "name": "Unknown mode",
+                    "weight": 10,
+                    "mode": "wrong_mode",
+                    "pattern": "HTTP 404",
+                }
+            ],
+        }
+        with self.assertRaises(ValueError):
+            score_answer(case, "HTTP 404 was received.")
+
 
 if __name__ == "__main__":
     unittest.main()

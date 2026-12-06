@@ -16,3 +16,8 @@ coverage/
 *.log
 evaluation/results/
 .DS_Store
+
+# Local editor and backup files
+*.bak
+*.bak2
+*.swp
