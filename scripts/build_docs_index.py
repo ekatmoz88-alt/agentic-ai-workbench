@@ -20,6 +20,8 @@ DOCS_DIR = ROOT / "docs"
 OUTPUT = DOCS_DIR / "generated" / "docs-index.json"
 REQUIRED_FIELDS = {"title", "description", "doc_type", "status", "updated", "tags"}
 SCALAR_FIELDS = {"title", "description", "doc_type", "status", "updated"}
+ALLOWED_DOC_TYPES = {"architecture", "guide", "reference", "roadmap", "standard", "verification"}
+ALLOWED_STATUSES = {"current", "draft", "planned", "archived"}
 KEY_RE = re.compile(r"^([a-z_]+):\s*(.*?)\s*$")
 
 
@@ -69,6 +71,11 @@ def parse_frontmatter(path: Path) -> dict[str, Any]:
     for key in SCALAR_FIELDS:
         if not isinstance(data[key], str) or not data[key].strip():
             raise FrontmatterError(f"{key} must be a non-empty scalar")
+
+    if data["doc_type"] not in ALLOWED_DOC_TYPES:
+        raise FrontmatterError("doc_type must be one of: " + ", ".join(sorted(ALLOWED_DOC_TYPES)))
+    if data["status"] not in ALLOWED_STATUSES:
+        raise FrontmatterError("status must be one of: " + ", ".join(sorted(ALLOWED_STATUSES)))
 
     try:
         date.fromisoformat(data["updated"])
