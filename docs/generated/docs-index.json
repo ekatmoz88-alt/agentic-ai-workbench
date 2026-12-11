@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "documents": [
+    {
+      "path": "docs/architecture.md",
+      "title": "Architecture",
+      "description": "Current architecture of the multi-agent workbench and its verification boundaries.",
+      "doc_type": "architecture",
+      "status": "current",
+      "updated": "2026-12-11",
+      "tags": [
+        "agents",
+        "workflow",
+        "verification"
+      ]
+    },
+    {
+      "path": "docs/roadmap.md",
+      "title": "Roadmap",
+      "description": "Implementation stages for the agent workbench and its unified AI verification layer.",
+      "doc_type": "roadmap",
+      "status": "current",
+      "updated": "2026-12-11",
+      "tags": [
+        "roadmap",
+        "quality",
+        "verification"
+      ]
+    },
+    {
+      "path": "docs/verification-architecture.md",
+      "title": "Unified AI Verification",
+      "description": "How workflow QA, documentation checks, evidence-based claim verification, and model evaluation fit together.",
+      "doc_type": "verification",
+      "status": "current",
+      "updated": "2026-12-11",
+      "tags": [
+        "ai",
+        "verification",
+        "evidence",
+        "documentation"
+      ]
+    }
+  ]
+}
