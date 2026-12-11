@@ -1,0 +1,51 @@
+name: Documentation Quality
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "README.md"
+      - "evaluation/README.md"
+      - "scripts/build_docs_index.py"
+      - ".markdownlint-cli2.jsonc"
+      - ".github/workflows/docs-quality.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "README.md"
+      - "evaluation/README.md"
+      - "scripts/build_docs_index.py"
+      - ".markdownlint-cli2.jsonc"
+      - ".github/workflows/docs-quality.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docs-quality:
+    name: Frontmatter, Markdown, links, and index
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate Frontmatter and generated index
+        run: |
+          python scripts/build_docs_index.py --check
+
+      - name: Lint Markdown
+        run: |
+          npx --yes markdownlint-cli2@0.18.1 "README.md" "docs/**/*.md" "evaluation/README.md"
+
+      - name: Check links and anchors
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --no-progress --verbose README.md docs evaluation/README.md
+          fail: true

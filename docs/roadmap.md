@@ -1,3 +1,12 @@
+---
+title: "Roadmap"
+description: "Implementation stages for the agent workbench and its unified AI verification layer."
+doc_type: roadmap
+status: current
+updated: 2026-12-11
+tags: [roadmap, quality, verification]
+---
+
 # Roadmap
 
 ## Stage 0 — Repository and API foundation
@@ -32,24 +41,39 @@
 - [ ] Expand the dataset with API, SOAP, security, tool-use, and multilingual cases.
 - [ ] Add a human review interface and model comparison reports.
 
-## Stage 4 — Shared memory and agent communication
+## Stage 4 — Documentation quality gates
 
-- [ ] Add PostgreSQL and SQLAlchemy models.
-- [ ] Add Alembic migrations.
-- [ ] Persist workflow runs, agent messages, and artifacts.
+- [x] Define required YAML Frontmatter for Markdown files in `docs/`.
+- [x] Add CI checks for Markdown structure and broken links/anchors.
+- [x] Generate a JSON documentation index from the files and their metadata.
+- [ ] Extend the metadata contract to other Markdown locations when needed.
+
+## Stage 5 — Evidence-based claim verification
+
+- [x] Run the ACV-METHOD 2.0 K1-K9/I1-I8 regression suite and known-good publication-gate fixture successfully in the companion repository (CI run #5; commit `09766fd2508ae850de24ee4cac4f827e605d664e`).
+- [ ] Define and version the Workbench ↔ AI Claim Verification adapter contract.
+- [ ] Verify claims against pinned commits, blob hashes, line ranges, and test/CI evidence.
+- [ ] Make deterministic orchestration own final status and publication permission.
+- [ ] Add negative tests proving that blocking findings cannot be overridden by an LLM.
+- [ ] Keep insufficient evidence distinct from a contradicted claim.
+
+## Stage 6 — Unified workflow verification
+
+- [ ] Run document checks and claim verification on selected workflow artifacts.
+- [ ] Attach findings and evidence references to each artifact.
+- [ ] Hold outputs when required checks fail or evidence is insufficient.
+- [ ] Add a bounded correction cycle and require human review after its retry limit.
+- [ ] Add an audit report with commit identity, check versions, results, and timestamps.
+
+## Stage 7 — Shared memory and agent communication
+
+- [ ] Add persistent workflow runs, agent messages, and artifacts.
 - [ ] Add explicit agent-to-agent messages and clarification requests.
 
-## Stage 5 — QA correction loop
+## Stage 8 — Web application
 
-- [ ] Add bounded QA → Developer repair cycles.
-- [ ] Track each finding, proposed fix, and re-check result.
-- [ ] Stop after a configured retry limit and request human review when needed.
-
-## Stage 6 — Web application
-
-- [ ] Create the frontend workspace.
 - [ ] Add task submission and workflow history.
-- [ ] Visualize agent stages, messages, artifacts, and QA findings.
+- [ ] Visualize agent stages, artifacts, evidence, and QA findings.
 - [ ] Add evaluation run history and model comparison.
 - [ ] Add approval and retry controls.
 
@@ -59,3 +83,4 @@
 - Evaluation screening scores are not certification; human review is required.
 - LLM output is untrusted and must not be executed automatically.
 - Remote model APIs may incur charges. Local Ollama is the no-paid-API-key development path.
+- Only deterministic verification rules may set final verification status and publication permission.
