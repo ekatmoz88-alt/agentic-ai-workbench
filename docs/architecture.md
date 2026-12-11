@@ -66,7 +66,7 @@ The intended handoff is:
 3. The workbench validates the response schema and independently applies publication rules.
 4. Any blocking condition or insufficient evidence holds the artifact for correction or human review.
 
-**Integration status:** architecture documented; executable adapter and end-to-end integration are not implemented. ACV-METHOD 2.0 must pass its own regression suite before it is treated as a release gate. A previously observed test run had 31 passing and 6 failing tests; do not describe that state as fully green.
+**Integration status:** architecture documented; executable adapter and end-to-end integration are not implemented. ACV-METHOD 2.0 must pass its own regression suite before it is treated as a release gate. The current ACV repository's GitHub Actions run #5 passed on commit `09766fd2508ae850de24ee4cac4f827e605d664e`: the K1-K9/I1-I8 unit-test step and the known-good publication-gate fixture both completed successfully. This confirms that run only; it does not mean the Workbench adapter or end-to-end integration exists.
 
 ## LLM integration
 
