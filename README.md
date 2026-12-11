@@ -1,6 +1,21 @@
 # Agentic AI Workbench
 
-A modular platform for coordinating specialized AI agents on software and documentation tasks.
+A modular platform for coordinating specialized AI agents and independently checking their outputs.
+
+## Unified AI verification
+
+The workbench brings several kinds of checks into one workflow:
+
+1. **Agent workflow QA** — checks requirements, handoffs, plans, and generated documentation.
+2. **Documentation QA** — validates Markdown structure and metadata, checks links and anchors, and builds a machine-readable documentation index.
+3. **Evidence-based claim verification** — checks factual AI claims against pinned repository evidence. The companion [AI Claim Verification](https://github.com/ekatmoz88-alt/ai-claim-verification) project defines this verifier boundary.
+4. **AI Evaluation Lab** — evaluates model behavior across repeatable test cases. Evaluation scores are screening signals, not proof that a particular answer is correct.
+
+The final verification status and permission to publish must be set by deterministic rules. An LLM can suggest a status, but cannot approve its own output.
+
+**Integration status:** documentation quality gates are implemented in this branch. The AI Claim Verification adapter and unified publication gate remain planned; the companion repository must pass its own regression suite before it is connected as a release gate.
+
+See [Unified verification architecture](docs/verification-architecture.md), [Architecture](docs/architecture.md), and [Roadmap](docs/roadmap.md).
 
 ## Current implementation
 
@@ -26,6 +41,24 @@ python3 evaluation/run_local.py --model qwen2.5:1.5b
 ```
 
 The runner saves a JSON report locally under `evaluation/results/`. Its regex score is only an initial screen; a human must review the meaning of every response. Automated scoring is not treated as proof of model quality.
+
+## Documentation checks
+
+Markdown files under `docs/` use required YAML Frontmatter. The documentation workflow checks metadata, Markdown style, links, and anchors, then verifies that the generated JSON index is up to date.
+
+Regenerate the index after adding or editing a document:
+
+```bash
+python3 scripts/build_docs_index.py
+```
+
+Check whether the committed index matches the current documents:
+
+```bash
+python3 scripts/build_docs_index.py --check
+```
+
+The generated file is `docs/generated/docs-index.json`; it can be consumed by a future frontend without maintaining a separate card array by hand.
 
 ## Run the backend locally
 
