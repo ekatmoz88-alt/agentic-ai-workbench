@@ -70,7 +70,7 @@ A blocking policy finding must keep publication disabled. The model's `proposed_
 
 - Markdown metadata validation, Markdown linting, link checking, and documentation index generation are introduced by this change.
 - The workbench's current five-agent workflow and local AI Evaluation Lab remain in place.
-- AI Claim Verification remains a separately versioned companion repository. Its ACV-METHOD 2.0 implementation and regression suite must be stabilized before connecting it as a blocking release gate.
+- AI Claim Verification remains a separately versioned companion repository. Its current main-branch CI run #5 passed the K1-K9/I1-I8 test step and the known-good publication-gate fixture at commit `09766fd2508ae850de24ee4cac4f827e605d664e`. The Workbench adapter, shared result contract, and end-to-end integration are still not implemented.
 - The executable adapter, shared result schema, and end-to-end publication gate are planned; this document does not claim they already exist.
 
 ## Non-goals
