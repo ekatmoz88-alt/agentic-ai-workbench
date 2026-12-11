@@ -54,7 +54,7 @@ def parse_frontmatter(path: Path) -> dict[str, Any]:
         if key == "tags":
             if not (raw_value.startswith("[") and raw_value.endswith("]")):
                 raise FrontmatterError("tags must use inline YAML list syntax: [tag-a, tag-b]")
-            values = [item.strip().strip("'\\"") for item in raw_value[1:-1].split(",")]
+            values = [item.strip().strip("'").strip('"') for item in raw_value[1:-1].split(",")]
             data[key] = [item for item in values if item]
         else:
             value = raw_value.strip()
