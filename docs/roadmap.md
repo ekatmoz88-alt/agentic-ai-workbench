@@ -50,7 +50,7 @@ tags: [roadmap, quality, verification]
 
 ## Stage 5 — Evidence-based claim verification
 
-- [ ] Stabilize ACV-METHOD 2.0 regression tests and resolve all known failures.
+- [x] Run the ACV-METHOD 2.0 K1-K9/I1-I8 regression suite and known-good publication-gate fixture successfully in the companion repository (CI run #5; commit `09766fd2508ae850de24ee4cac4f827e605d664e`).
 - [ ] Define and version the Workbench ↔ AI Claim Verification adapter contract.
 - [ ] Verify claims against pinned commits, blob hashes, line ranges, and test/CI evidence.
 - [ ] Make deterministic orchestration own final status and publication permission.
