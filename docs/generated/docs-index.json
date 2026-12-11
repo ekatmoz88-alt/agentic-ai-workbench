@@ -15,6 +15,19 @@
       ]
     },
     {
+      "path": "docs/frontmatter-standard.md",
+      "title": "Markdown Frontmatter Standard",
+      "description": "Required metadata fields and the copyable template for Markdown documents in docs/.",
+      "doc_type": "standard",
+      "status": "current",
+      "updated": "2026-12-11",
+      "tags": [
+        "markdown",
+        "metadata",
+        "documentation"
+      ]
+    },
+    {
       "path": "docs/roadmap.md",
       "title": "Roadmap",
       "description": "Implementation stages for the agent workbench and its unified AI verification layer.",
