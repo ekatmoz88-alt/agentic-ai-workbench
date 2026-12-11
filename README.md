@@ -13,7 +13,7 @@ The workbench brings several kinds of checks into one workflow:
 
 The final verification status and permission to publish must be set by deterministic rules. An LLM can suggest a status, but cannot approve its own output.
 
-**Integration status:** documentation quality gates are implemented in this branch. The AI Claim Verification adapter and unified publication gate remain planned; the companion repository must pass its own regression suite before it is connected as a release gate.
+**Integration status:** documentation quality gates are implemented in this branch. The ACV-METHOD 2.0 companion repository currently has a successful CI run for its K1-K9/I1-I8 tests and known-good publication-gate fixture. The Workbench adapter and unified publication gate remain planned.
 
 See [Unified verification architecture](docs/verification-architecture.md), [Architecture](docs/architecture.md), and [Roadmap](docs/roadmap.md).
 
