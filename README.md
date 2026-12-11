@@ -22,6 +22,7 @@ See [Unified verification architecture](docs/verification-architecture.md), [Arc
 The FastAPI backend runs five specialist agents in sequence: Analyst, Architect, Developer, Technical Writer, and QA. Each agent has its own system instruction and receives the relevant outputs from earlier agents.
 
 The application supports three modes:
+
 - **Deterministic demo:** no model calls and no API key required.
 - **Local Ollama:** run an open model on your own computer through the OpenAI-compatible local API. No paid API key is required.
 - **Remote LLM API:** configure a provider key, base URL, and model. Remote usage may cost money.
@@ -71,7 +72,7 @@ cp ../.env.example .env
 uvicorn app.main:app --reload
 ```
 
-Open the API explorer at http://127.0.0.1:8000/docs.
+Open the API explorer at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
 
 ## Enable local Ollama for the backend (optional)
 
@@ -84,7 +85,7 @@ LLM_MODEL=qwen2.5:1.5b
 LLM_TIMEOUT_SECONDS=120
 ```
 
-The local adapter uses a placeholder token accepted by Ollama's OpenAI-compatible endpoint; no paid API key is sent. Model speed depends on computer hardware. For Linux installation, see https://ollama.com/download/linux.
+The local adapter uses a placeholder token accepted by Ollama's OpenAI-compatible endpoint; no paid API key is sent. Model speed depends on computer hardware. For Linux installation, see [Ollama installation instructions](https://ollama.com/download/linux).
 
 ## Agent team
 
