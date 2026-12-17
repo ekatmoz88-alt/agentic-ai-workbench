@@ -1,6 +1,6 @@
 from uuid import uuid4
 
-from app.agents.contracts import AgentResult, WorkflowRun, WorkflowRequest
+from app.agents.contracts import AgentResult, QAVerdict, WorkflowRun, WorkflowRequest
 from app.agents.prompts import AGENT_SYSTEM_PROMPTS
 from app.agents.provider import LLMProvider, build_llm_provider
 
@@ -125,6 +125,7 @@ class TechnicalWriterAgent:
         )
 
 
+
 class QAAgent:
     agent_id = "qa"
 
@@ -138,28 +139,52 @@ class QAAgent:
             )
             for item in results
         )
+
         fallback = (
-            "Verdict: NEEDS_WORK\n\n"
-            "Checks:\n- All specialist handoffs are present.\n"
-            "- Implementation has not been executed or independently verified.\n\n"
-            "Findings:\n- This run produced plans and documentation, not a deployed product.\n"
-            "Required fixes:\n- Implement and test the proposed solution before claiming completion."
+            '{"verdict":"NEEDS_WORK","findings":['
+            '{"severity":"critical",'
+            '"description":"No independent implementation verification was performed.",'
+            '"evidence":[]}],"evidence":[]}'
         )
-        report = _complete(
-            self.provider, self.agent_id,
-            f"Original task:\n{task}\n\nReview all agent outputs:\n{upstream}",
-            fallback,
-        )
-        passed = "VERDICT: PASS" in report.upper()
+
+        provider_error = None
+        try:
+            report = _complete(
+                self.provider,
+                self.agent_id,
+                f"Original task:\n{task}\n\nReview all agent outputs:\n{upstream}",
+                fallback,
+            )
+            verdict = QAVerdict.model_validate_json(report)
+            execution_status = "completed"
+        except Exception as exc:
+            # Invalid, empty, unavailable, or malformed QA output must fail closed.
+            provider_error = str(exc)
+            report = fallback
+            verdict = QAVerdict(
+                verdict="NEEDS_WORK",
+                findings=[{
+                    "severity": "critical",
+                    "description": "QA verdict could not be validated; workflow rejected.",
+                    "evidence": [],
+                }],
+                evidence=[],
+            )
+            execution_status = "failed"
+
+        if provider_error:
+            report = (
+                "QA validation failure: "
+                + provider_error[:500]
+                + "\nOriginal QA response was rejected."
+            )
+
         return AgentResult(
             agent_id="qa",
-            status="completed",
-            summary=(
-                "QA review completed: PASS."
-                if passed
-                else "QA review completed: NEEDS_WORK."
-            ),
+            status=execution_status,
+            summary=f"QA verdict: {verdict.verdict}.",
             artifacts={"qa_report": report},
+            qa_verdict=verdict,
         )
 
 
@@ -197,7 +222,15 @@ class Orchestrator:
         quality = self.qa.run(task, results)
         results.append(quality)
 
-        status = "completed" if quality.status == "completed" else "failed"
+        # Agent execution status and QA quality verdict are separate concepts.
+        # Missing or invalid verdicts are rejected (fail-closed).
+        status = (
+            "completed"
+            if quality.status == "completed"
+            and quality.qa_verdict is not None
+            and quality.qa_verdict.verdict == "PASS"
+            else "failed"
+        )
         report = (
             f"Workflow {status}. {len(results)} agents returned results. "
             f"QA: {quality.summary}"
