@@ -98,6 +98,15 @@ The current suite tests evidence-vs-observation distinction, contradiction detec
 - **Technical Writer:** accurate documentation based on upstream artifacts.
 - **QA:** reviews the submitted artifacts and reports PASS or NEEDS_WORK.
 
+## Fail-closed pipeline execution
+
+The Orchestrator runs the five specialist agents sequentially and stops at the first failure:
+
+- **Analyst, Architect, Developer, Technical Writer:** if any of the first four agents fails (provider error, empty response, or any exception), the Orchestrator immediately stops the pipeline without calling subsequent agents and returns `WorkflowRun(status="failed")`. No partial or fabricated results are passed downstream.
+- **QAAgent:** any provider failure or JSON-verdict validation error transitions the QA step to `status="failed"` with verdict `NEEDS_WORK`. The final `WorkflowRun.status` becomes `"completed"` only when `quality.status == "completed"` **and** `verdict == "PASS"`. Otherwise the run is `"failed"`.
+
+Raw exception text is never stored in `qa_report` or surfaced in API responses; only the exception type name is included in a safe description (e.g. `QA validation failure (ConnectionError): QA output could not be validated; workflow rejected.`).
+
 ## Component boundaries
 
 - **API layer:** validates requests and returns typed responses.
