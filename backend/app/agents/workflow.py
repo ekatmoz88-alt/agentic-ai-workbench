@@ -216,7 +216,7 @@ class QAAgent:
             '"evidence":[]}],"evidence":[]}'
         )
 
-        provider_error = None
+        execution_status = "completed"
         try:
             report = _complete(
                 self.provider,
@@ -225,11 +225,13 @@ class QAAgent:
                 fallback,
             )
             verdict = QAVerdict.model_validate_json(report)
-            execution_status = "completed"
         except Exception as exc:
             # Invalid, empty, unavailable, or malformed QA output must fail closed.
-            provider_error = str(exc)
-            report = fallback
+            # Never leak raw exception text (internal URLs, HTTP headers, etc.).
+            report = (
+                f"QA validation failure ({type(exc).__name__}): "
+                "QA output could not be validated; workflow rejected."
+            )
             verdict = QAVerdict(
                 verdict="NEEDS_WORK",
                 findings=[{
@@ -241,17 +243,14 @@ class QAAgent:
             )
             execution_status = "failed"
 
-        if provider_error:
-            report = (
-                "QA validation failure: "
-                + provider_error[:500]
-                + "\nOriginal QA response was rejected."
-            )
-
         return AgentResult(
             agent_id="qa",
             status=execution_status,
-            summary=f"QA verdict: {verdict.verdict}.",
+            summary=(
+                "QA failed: provider or verdict validation error (NEEDS_WORK)."
+                if execution_status == "failed"
+                else f"QA verdict: {verdict.verdict}."
+            ),
             artifacts={"qa_report": report},
             qa_verdict=verdict,
         )
