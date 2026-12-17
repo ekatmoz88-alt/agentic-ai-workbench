@@ -1,3 +1,12 @@
+---
+title: "Architecture"
+description: "Current architecture of the multi-agent workbench and its verification boundaries."
+doc_type: architecture
+status: current
+updated: 2026-12-11
+tags: [agents, workflow, verification]
+---
+
 # Architecture
 
 ## Current implementation
@@ -17,6 +26,47 @@ flowchart TD
     W -->|Documentation artifact| Q[QA]
     Q --> F[Workflow response]
 ```
+
+## Unified AI verification model
+
+The workbench is the coordinating platform. Verification is a separate layer applied to artifacts produced at different workflow stages.
+
+```mermaid
+flowchart TD
+    T[User task] --> W[Five-agent workflow]
+    W --> A[Typed artifacts]
+    A --> Q[Workbench QA]
+    A --> D[Deterministic document checks]
+    A --> C[Claim and evidence verification]
+    Q --> G[Verification Orchestrator]
+    D --> G
+    C --> G
+    G --> R{All required gates satisfied?}
+    R -->|Yes| V[Verified result with evidence]
+    R -->|No| H[Held: findings and human review]
+```
+
+Verification responsibilities:
+
+- **Workflow QA:** reviews requirements, plans, handoffs, and generated documentation for consistency. Its current verdict applies to submitted artifacts; it does not prove that unexecuted code works.
+- **Documentation QA:** checks Markdown structure, required YAML Frontmatter, internal and external links, and generated document indexes. These checks are deterministic.
+- **AI Claim Verification:** checks factual claims against repository evidence such as a pinned Git commit, file paths, line ranges, blob identifiers, tests, and CI records. Its separate repository is the method and verifier implementation boundary; the workbench integration is not yet implemented.
+- **Evaluation Lab:** measures model behavior across repeatable test cases. Evaluation scores are not evidence that an individual output is correct and cannot replace per-artifact verification.
+
+The final decision must be made by deterministic orchestration rules, not copied from an LLM's suggested status. An LLM may propose a status and explain its reasoning; it cannot grant publication permission.
+
+### AI Claim Verification integration boundary
+
+The companion project is [AI Claim Verification](https://github.com/ekatmoz88-alt/ai-claim-verification). Keep its repository independently versioned. Integrate it through a versioned input/output contract rather than copying its source into the workbench.
+
+The intended handoff is:
+
+1. Workbench supplies the claim, evidence references, repository identity, and pinned commit.
+2. The verifier returns structured findings, evidence locations, verification status, and policy flags.
+3. The workbench validates the response schema and independently applies publication rules.
+4. Any blocking condition or insufficient evidence holds the artifact for correction or human review.
+
+**Integration status:** architecture documented; executable adapter and end-to-end integration are not implemented. ACV-METHOD 2.0 must pass its own regression suite before it is treated as a release gate. The current ACV repository's GitHub Actions run #5 passed on commit `09766fd2508ae850de24ee4cac4f827e605d664e`: the K1-K9/I1-I8 unit-test step and the known-good publication-gate fixture both completed successfully. This confirms that run only; it does not mean the Workbench adapter or end-to-end integration exists.
 
 ## LLM integration
 
@@ -56,6 +106,8 @@ The current suite tests evidence-vs-observation distinction, contradiction detec
 - **Provider adapter:** isolates the chat-completions HTTP contract from agent logic.
 - **Prompt registry:** defines one role-specific system instruction per agent.
 - **Evaluation harness:** runs an external, versioned benchmark against a local model and records screening results.
+- **Documentation checks:** validate Markdown metadata, links, anchors, and generated index data in CI.
+- **Claim verifier boundary:** independently checks claims against pinned source evidence; adapter integration is planned.
 - **Contracts:** define validated request, result, and workflow response models.
 
 ## Safety boundaries
@@ -67,6 +119,7 @@ The current suite tests evidence-vs-observation distinction, contradiction detec
 5. Provider failures are surfaced; they do not silently fall back to fabricated AI output.
 6. QA's PASS verdict applies to the submitted artifacts, not to an unexecuted software implementation.
 7. Evaluation reports may contain model output; do not include confidential prompts or sensitive data in the suite.
+8. No LLM-generated status can override deterministic verification rules or publication gates.
 
 ## Current limitations
 
@@ -77,6 +130,7 @@ The current suite tests evidence-vs-observation distinction, contradiction detec
 - No monitoring frontend exists yet.
 - The developer agent proposes changes but does not modify repository files.
 - The evaluation harness has only three initial scenarios and uses lexical checks plus mandatory human review.
+- The claim-verifier adapter and unified publication gate are documented but not implemented.
 
 ## Next steps
 
@@ -84,4 +138,6 @@ The current suite tests evidence-vs-observation distinction, contradiction detec
 2. Add explicit message contracts and clarification requests.
 3. Expand evaluation cases and add pairwise/model-version comparison.
 4. Add a bounded QA → Developer correction loop.
-5. Build a web dashboard for workflow state, agent outputs, and evaluation history.
+5. Implement and test the versioned AI Claim Verification adapter.
+6. Add a deterministic verification orchestrator with explicit hold/release rules.
+7. Build a web dashboard for workflow state, agent outputs, evidence, and verification findings.

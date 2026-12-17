@@ -1,6 +1,6 @@
 from uuid import uuid4
 
-from app.agents.contracts import AgentResult, WorkflowRun, WorkflowRequest
+from app.agents.contracts import AgentResult, QAVerdict, WorkflowRun, WorkflowRequest
 from app.agents.prompts import AGENT_SYSTEM_PROMPTS
 from app.agents.provider import LLMProvider, build_llm_provider
 
@@ -19,6 +19,47 @@ def _complete(
     )
 
 
+def _safe_complete(
+    provider: LLMProvider | None,
+    agent_id: str,
+    user_prompt: str,
+    fallback: str,
+) -> str | None:
+    """Безопасная обёртка над _complete: не выбрасывает исключений наружу.
+
+    Возвращает текст ответа провайдера или ``None`` при любом сбое
+    (сеть, таймаут, пустой или нетекстовый ответ). Позволяет агенту
+    вернуть AgentResult(status="failed") вместо необработанного исключения.
+    """
+    if provider is None:
+        return fallback
+    try:
+        result = provider.complete(
+            system_prompt=AGENT_SYSTEM_PROMPTS[agent_id],
+            user_prompt=user_prompt,
+        )
+    except Exception:  # noqa: BLE001 — изоляция сбоев агентов
+        return None
+    if not isinstance(result, str) or not result.strip():
+        return None
+    return result
+
+
+def _failed_run(task: str, results: list[AgentResult], reason: str) -> WorkflowRun:
+    """Формирует WorkflowRun со статусом failed при прерывании пайплайна."""
+    report = (
+        f"Workflow failed. {len(results)} agents returned results. "
+        f"Stopped early because an upstream agent failed: {reason}"
+    )
+    return WorkflowRun(
+        workflow_id=str(uuid4()),
+        status="failed",
+        task=task,
+        results=results,
+        final_report=report,
+    )
+
+
 class AnalystAgent:
     agent_id = "analyst"
 
@@ -32,11 +73,18 @@ class AnalystAgent:
             "## Requirements\n- Define inputs, outputs, and constraints.\n"
             "- Make the result testable with explicit acceptance criteria."
         )
-        requirements = _complete(
+        requirements = _safe_complete(
             self.provider, self.agent_id,
             f"Analyze this task and produce requirements:\n\n{cleaned}",
             fallback,
         )
+        if requirements is None:
+            return AgentResult(
+                agent_id="analyst",
+                status="failed",
+                summary="Analyst failed: LLM provider call failed (network, timeout, or empty response).",
+                artifacts={},
+            )
         return AgentResult(
             agent_id="analyst",
             status="completed",
@@ -59,11 +107,18 @@ class ArchitectAgent:
             "4. Verify the final output against acceptance criteria.\n\n"
             f"Task: {task}\n\nRequirements:\n{requirements}"
         )
-        architecture = _complete(
+        architecture = _safe_complete(
             self.provider, self.agent_id,
             f"Task:\n{task}\n\nAnalyst requirements:\n{requirements}",
             fallback,
         )
+        if architecture is None:
+            return AgentResult(
+                agent_id="architect",
+                status="failed",
+                summary="Architect failed: LLM provider call failed (network, timeout, or empty response).",
+                artifacts={},
+            )
         return AgentResult(
             agent_id="architect",
             status="completed",
@@ -86,11 +141,18 @@ class DeveloperAgent:
             "- Add automated tests for success and failure paths.\n\n"
             f"Task: {task}\n\nArchitecture input:\n{architecture}"
         )
-        plan = _complete(
+        plan = _safe_complete(
             self.provider, self.agent_id,
             f"Task:\n{task}\n\nArchitecture:\n{architecture}",
             fallback,
         )
+        if plan is None:
+            return AgentResult(
+                agent_id="developer",
+                status="failed",
+                summary="Developer failed: LLM provider call failed (network, timeout, or empty response).",
+                artifacts={},
+            )
         return AgentResult(
             agent_id="developer",
             status="completed",
@@ -112,17 +174,25 @@ class TechnicalWriterAgent:
             f"## Requirements\n{requirements}\n\n"
             f"## Proposed architecture\n{architecture}"
         )
-        document = _complete(
+        document = _safe_complete(
             self.provider, self.agent_id,
             f"Task:\n{task}\n\nRequirements:\n{requirements}\n\nArchitecture:\n{architecture}",
             fallback,
         )
+        if document is None:
+            return AgentResult(
+                agent_id="technical_writer",
+                status="failed",
+                summary="Technical writer failed: LLM provider call failed (network, timeout, or empty response).",
+                artifacts={},
+            )
         return AgentResult(
             agent_id="technical_writer",
             status="completed",
             summary="Documentation prepared from upstream artifacts.",
             artifacts={"documentation": document},
         )
+
 
 
 class QAAgent:
@@ -138,28 +208,52 @@ class QAAgent:
             )
             for item in results
         )
+
         fallback = (
-            "Verdict: NEEDS_WORK\n\n"
-            "Checks:\n- All specialist handoffs are present.\n"
-            "- Implementation has not been executed or independently verified.\n\n"
-            "Findings:\n- This run produced plans and documentation, not a deployed product.\n"
-            "Required fixes:\n- Implement and test the proposed solution before claiming completion."
+            '{"verdict":"NEEDS_WORK","findings":['
+            '{"severity":"critical",'
+            '"description":"No independent implementation verification was performed.",'
+            '"evidence":[]}],"evidence":[]}'
         )
-        report = _complete(
-            self.provider, self.agent_id,
-            f"Original task:\n{task}\n\nReview all agent outputs:\n{upstream}",
-            fallback,
-        )
-        passed = "VERDICT: PASS" in report.upper()
+
+        provider_error = None
+        try:
+            report = _complete(
+                self.provider,
+                self.agent_id,
+                f"Original task:\n{task}\n\nReview all agent outputs:\n{upstream}",
+                fallback,
+            )
+            verdict = QAVerdict.model_validate_json(report)
+            execution_status = "completed"
+        except Exception as exc:
+            # Invalid, empty, unavailable, or malformed QA output must fail closed.
+            provider_error = str(exc)
+            report = fallback
+            verdict = QAVerdict(
+                verdict="NEEDS_WORK",
+                findings=[{
+                    "severity": "critical",
+                    "description": "QA verdict could not be validated; workflow rejected.",
+                    "evidence": [],
+                }],
+                evidence=[],
+            )
+            execution_status = "failed"
+
+        if provider_error:
+            report = (
+                "QA validation failure: "
+                + provider_error[:500]
+                + "\nOriginal QA response was rejected."
+            )
+
         return AgentResult(
             agent_id="qa",
-            status="completed",
-            summary=(
-                "QA review completed: PASS."
-                if passed
-                else "QA review completed: NEEDS_WORK."
-            ),
+            status=execution_status,
+            summary=f"QA verdict: {verdict.verdict}.",
             artifacts={"qa_report": report},
+            qa_verdict=verdict,
         )
 
 
@@ -180,12 +274,18 @@ class Orchestrator:
 
         analysis = self.analyst.run(task)
         results.append(analysis)
+        if analysis.status == "failed":
+            return _failed_run(task, results, analysis.summary)
 
         architecture = self.architect.run(task, analysis.artifacts["requirements"])
         results.append(architecture)
+        if architecture.status == "failed":
+            return _failed_run(task, results, architecture.summary)
 
         development = self.developer.run(task, architecture.artifacts["architecture"])
         results.append(development)
+        if development.status == "failed":
+            return _failed_run(task, results, development.summary)
 
         documentation = self.writer.run(
             task,
@@ -193,11 +293,21 @@ class Orchestrator:
             architecture.artifacts["architecture"],
         )
         results.append(documentation)
+        if documentation.status == "failed":
+            return _failed_run(task, results, documentation.summary)
 
         quality = self.qa.run(task, results)
         results.append(quality)
 
-        status = "completed" if quality.status == "completed" else "failed"
+        # Agent execution status and QA quality verdict are separate concepts.
+        # Missing or invalid verdicts are rejected (fail-closed).
+        status = (
+            "completed"
+            if quality.status == "completed"
+            and quality.qa_verdict is not None
+            and quality.qa_verdict.verdict == "PASS"
+            else "failed"
+        )
         report = (
             f"Workflow {status}. {len(results)} agents returned results. "
             f"QA: {quality.summary}"
