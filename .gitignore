@@ -21,3 +21,4 @@ evaluation/results/
 *.bak
 *.bak2
 *.swp
+.aider*
