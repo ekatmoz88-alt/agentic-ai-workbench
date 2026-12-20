@@ -1,7 +1,12 @@
 import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from app.agents.contracts import AgentResult, WorkflowRequest
 from app.agents.workflow import Orchestrator
+from app.main import app
+
+client = TestClient(app)
 
 
 class QAResponseProvider:
@@ -86,3 +91,48 @@ def test_critical_finding_cannot_be_marked_pass():
     )
     assert result.status == "failed"
     assert result.results[-1].qa_verdict.verdict == "NEEDS_WORK"
+
+
+def test_qa_exception_does_not_leak_raw_details() -> None:
+    """Исключение QA-агента не должно попадать в qa_report в сыром виде."""
+    result = run(ConnectionError("https://internal-api.example.com/v1/chat"))
+    qa = result.results[-1]
+
+    assert qa.status == "failed"
+    assert qa.qa_verdict.verdict == "NEEDS_WORK"
+    # Сырая строка исключения (в т.ч. внутренние URL) не попала в отчёт.
+    assert "https://internal-api.example.com" not in qa.artifacts["qa_report"]
+    # Сообщение исключения не утекло — только тип.
+    assert "https://internal-api.example.com/v1/chat" not in qa.artifacts["qa_report"]
+    # Тип исключения присутствует в безопасном описании.
+    assert "QA validation failure (ConnectionError)" in qa.artifacts["qa_report"]
+    # summary отражает сбой валидации/провайдера QA.
+    assert qa.summary == "QA failed: provider or verdict validation error (NEEDS_WORK)."
+    # final_report отражает сбой валидации QA.
+    assert "QA failed" in result.final_report
+
+
+def test_qa_provider_runtime_error_safe_summary() -> None:
+    result = run(RuntimeError("QA provider unavailable"))
+    qa = result.results[-1]
+
+    assert result.status == "failed"
+    assert qa.status == "failed"
+    assert qa.qa_verdict.verdict == "NEEDS_WORK"
+    assert qa.summary == "QA failed: provider or verdict validation error (NEEDS_WORK)."
+    # Сырой текст исключения не утекает.
+    assert "QA provider unavailable" not in qa.artifacts["qa_report"]
+    assert "RuntimeError" in qa.artifacts["qa_report"]
+
+
+def test_blank_task_rejected_by_contract() -> None:
+    """WorkflowRequest с task, состоящим только из пробелов, вызывает ValidationError."""
+    with pytest.raises(ValidationError) as exc_info:
+        WorkflowRequest(task="   ")
+    assert "task must not be blank" in str(exc_info.value)
+
+
+def test_blank_task_rejected_by_api() -> None:
+    """POST /workflows/run с task, состоящим только из пробелов, возвращает 422."""
+    response = client.post("/api/v1/workflows/run", json={"task": "   "})
+    assert response.status_code == 422

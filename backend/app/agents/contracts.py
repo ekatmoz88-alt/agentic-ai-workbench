@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 AgentId = Literal["analyst", "architect", "developer", "technical_writer", "qa"]
@@ -8,6 +8,13 @@ AgentId = Literal["analyst", "architect", "developer", "technical_writer", "qa"]
 
 class WorkflowRequest(BaseModel):
     task: str = Field(min_length=5, max_length=4000)
+
+    @field_validator("task", mode="before")
+    @classmethod
+    def task_not_blank(cls, v: str) -> str:
+        if not isinstance(v, str) or not v.strip():
+            raise ValueError("task must not be blank")
+        return v
 
 
 class QAFinding(BaseModel):
