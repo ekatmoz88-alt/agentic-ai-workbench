@@ -55,7 +55,7 @@
   var runButton = document.getElementById("workbench-run");
 
   function baseUrl() {
-    return urlInput.value.trim().replace(/\/+$/, "");
+    return (configuredApiUrl || urlInput.value.trim()).replace(/\/+$/, "");
   }
 
   function setStatus(message, kind) {
