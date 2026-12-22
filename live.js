@@ -159,4 +159,6 @@
     try { window.localStorage.setItem("agentic-workbench-api-url", urlInput.value.trim()); } catch (error) {}
     setStatus(urlInput.value.trim() ? "Ready to connect" : "Backend URL required", "");
   });
+
+  if (configuredApiUrl) checkConnection();
 })();
