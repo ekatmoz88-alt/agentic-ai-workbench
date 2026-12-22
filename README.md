@@ -107,3 +107,14 @@ The local adapter uses a placeholder token accepted by Ollama's OpenAI-compatibl
 - Automatic Developer ↔ QA repair loops and the monitoring frontend are planned, not implemented.
 
 See [architecture](docs/architecture.md) and [roadmap](docs/roadmap.md).
+
+## Public portfolio deployment
+
+The portfolio frontend and FastAPI backend are deployed as two Vercel projects from this repository:
+
+- **Frontend:** repository root (static HTML, CSS and JavaScript).
+- **Backend:** project root directory `backend`, using Vercel's FastAPI/Python runtime.
+
+The backend uses the deterministic provider by default, so the public demo does not need an LLM API key. The frontend reads the backend URL from `config.js`. Set `window.WORKBENCH_API_URL` to the backend project's stable deployment URL before publishing a frontend update.
+
+The API is public and the workflow is synchronous. Do not submit confidential or personal data. CORS is not authentication; add rate limiting and abuse protection before treating this as a production service. Vercel Hobby Functions have a maximum duration of 300 seconds per invocation.
