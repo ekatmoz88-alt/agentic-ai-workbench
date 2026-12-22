@@ -107,3 +107,18 @@ The local adapter uses a placeholder token accepted by Ollama's OpenAI-compatibl
 - Automatic Developer ↔ QA repair loops and the monitoring frontend are planned, not implemented.
 
 See [architecture](docs/architecture.md) and [roadmap](docs/roadmap.md).
+
+
+## Public portfolio deployment
+
+The repository includes a Render Blueprint at `render.yaml` for deploying the FastAPI backend as a public web service.
+
+1. In Render, create a new Blueprint and connect this repository.
+2. Select branch `feat/interactive-integration-workflow` while the portfolio pull request is under review.
+3. Render reads `render.yaml` and creates the API service. The free instance may sleep after 15 minutes without traffic.
+4. Copy the service URL (for example, `https://your-service.onrender.com`).
+5. Open the portfolio site, go to Workflow Demo, paste the backend URL into the API connection field, and check the connection.
+
+The public demo uses the deterministic agent provider by default. No LLM key is required. Do not add a private API key to frontend code. Remote model mode requires a server-side secret and can incur provider charges.
+
+The API is public and the sample workflow is synchronous. Do not submit confidential or personal data. CORS is not authentication; add rate limiting and abuse protection before promoting this endpoint as a production service.
