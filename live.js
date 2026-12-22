@@ -41,6 +41,14 @@
   else workflowView.insertBefore(panel, workflowView.firstChild);
 
   var urlInput = document.getElementById("workbench-api-url");
+  var configuredApiUrl = (window.WORKBENCH_API_URL || "").trim();
+  if (configuredApiUrl) {
+    urlInput.value = configuredApiUrl;
+    var urlLabel = panel.querySelector("label[for=workbench-api-url]");
+    var urlControls = urlInput.parentElement;
+    if (urlLabel) urlLabel.hidden = true;
+    if (urlControls) urlControls.hidden = true;
+  }
   var status = document.getElementById("workbench-status");
   var output = document.getElementById("workbench-output");
   var checkButton = document.getElementById("workbench-api-check");
@@ -117,7 +125,8 @@
       if (!response.ok) throw new Error("Workflow request failed with HTTP " + response.status + ".");
       var qa = (result.results || []).find(function (item) { return item.agent_id === "qa"; });
       var verdict = qa && qa.qa_verdict ? qa.qa_verdict.verdict : "Not available";
-      setStatus("Workflow " + result.status + " · QA " + verdict, result.status === "completed" ? "ok" : "bad");
+      var allAgentsReturned = (result.results || []).length === 5 && (result.results || []).every(function (item) { return item.status === "completed"; });
+      setStatus((allAgentsReturned ? "Run finished" : "Run interrupted") + " · QA " + verdict, verdict === "PASS" ? "ok" : "bad");
       addText(output, "p", "", "Run ID: " + result.workflow_id + " · " + (result.results || []).length + " agent outputs");
       (result.results || []).forEach(function (agent) {
         var card = document.createElement("article");
