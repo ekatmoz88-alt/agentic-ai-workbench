@@ -154,7 +154,7 @@
 
   var savedUrl = "";
   try { savedUrl = window.localStorage.getItem("agentic-workbench-api-url") || ""; } catch (error) {}
-  if (savedUrl) urlInput.value = savedUrl;
+  if (savedUrl && !configuredApiUrl) urlInput.value = savedUrl;
   urlInput.addEventListener("change", function () {
     try { window.localStorage.setItem("agentic-workbench-api-url", urlInput.value.trim()); } catch (error) {}
     setStatus(urlInput.value.trim() ? "Ready to connect" : "Backend URL required", "");
