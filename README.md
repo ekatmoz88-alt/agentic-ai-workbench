@@ -108,7 +108,6 @@ The local adapter uses a placeholder token accepted by Ollama's OpenAI-compatibl
 
 See [architecture](docs/architecture.md) and [roadmap](docs/roadmap.md).
 
-
 ## Public portfolio deployment
 
 The portfolio frontend and FastAPI backend are deployed as two Vercel projects from this repository:
