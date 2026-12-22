@@ -111,14 +111,11 @@ See [architecture](docs/architecture.md) and [roadmap](docs/roadmap.md).
 
 ## Public portfolio deployment
 
-The repository includes a Render Blueprint at `render.yaml` for deploying the FastAPI backend as a public web service.
+The portfolio frontend and FastAPI backend are deployed as two Vercel projects from this repository:
 
-1. In Render, create a new Blueprint and connect this repository.
-2. Select branch `feat/interactive-integration-workflow` while the portfolio pull request is under review.
-3. Render reads `render.yaml` and creates the API service. The free instance may sleep after 15 minutes without traffic.
-4. Copy the service URL (for example, `https://your-service.onrender.com`).
-5. Open the portfolio site, go to Workflow Demo, paste the backend URL into the API connection field, and check the connection.
+- **Frontend:** repository root (static HTML, CSS and JavaScript).
+- **Backend:** project root directory `backend`, using Vercel's FastAPI/Python runtime.
 
-The public demo uses the deterministic agent provider by default. No LLM key is required. Do not add a private API key to frontend code. Remote model mode requires a server-side secret and can incur provider charges.
+The backend uses the deterministic provider by default, so the public demo does not need an LLM API key. The frontend reads the backend URL from `config.js`. Set `window.WORKBENCH_API_URL` to the backend project's stable deployment URL before publishing a frontend update.
 
-The API is public and the sample workflow is synchronous. Do not submit confidential or personal data. CORS is not authentication; add rate limiting and abuse protection before promoting this endpoint as a production service.
+The API is public and the workflow is synchronous. Do not submit confidential or personal data. CORS is not authentication; add rate limiting and abuse protection before treating this as a production service. Vercel Hobby Functions have a maximum duration of 300 seconds per invocation.
